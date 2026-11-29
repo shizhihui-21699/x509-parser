@@ -124,8 +124,22 @@
 //!   has the side-effect of having a dependency on `ring`, even if it is not used.
 //!
 //! - The `validate` feature adds methods to run more validation functions on the certificate structure
-//!   and values using the [`Validate`](crate::validate::Validate) trait.
+//!   and values using the [`Validator`](crate::validate::Validator) trait (or the deprecated
+//!   [`Validate`](crate::validate::Validate) trait).
 //!   It does not validate any cryptographic parameter (see `verify` above).
+//!
+//!   Each problem is reported as a structured [`Diagnostic`](crate::validate::Diagnostic), carrying
+//!   a stable code (for example `x509-key-usage-001`), a severity, and the location of the faulty
+//!   element (a certificate field, the index of an extension, or the index of an entry inside an
+//!   extension). This makes it possible to group diagnostics by category on the caller side.
+//!   Conflicting combinations of extensions (for example a `keyCertSign` key usage on a certificate
+//!   which is not a CA) are reported as well.
+//!
+//!   The historical string-based [`Logger`](crate::validate::Logger) interface is preserved: its
+//!   `warn` and `err` methods still receive the same messages, and `VecLogger` keeps its
+//!   `warnings()` and `errors()` accessors. Use [`VecLogger::diagnostics`](crate::validate::VecLogger::diagnostics)
+//!   (or override [`Logger::diagnostic`](crate::validate::Logger::diagnostic)) to get the structured
+//!   values.
 //!
 //! ## Rust version requirements
 //!

@@ -1,4 +1,28 @@
+//! Validation of X.509 objects (structure and extension consistency).
+//!
+//! Validators report their findings as [`Diagnostic`] values. Each diagnostic
+//! carries:
+//! - a stable [`DiagnosticCode`] string, such as `x509-key-usage-001`. Codes are
+//!   grouped by category (`x509-<category>-<number>`), which can be used to
+//!   aggregate diagnostics on the caller side,
+//! - a [`Severity`] (`Warning` or `Error`). Error diagnostics make the validator
+//!   return `false`; warnings do not change the result,
+//! - a [`DiagnosticLocation`] identifying the faulty element: a certificate
+//!   field, an extension (by its index in the extensions sequence and its OID),
+//!   an entry inside an extension (by index), or a set of conflicting extensions.
+//!
+//! The [`Logger`] trait used by all validators is still string-based: its
+//! `warn`/`err` methods receive the diagnostic message, so existing
+//! implementations keep working unchanged. Loggers wanting the structured data
+//! can override [`Logger::diagnostic`]; [`VecLogger`] does so and exposes the
+//! collected values through [`VecLogger::diagnostics`].
+//!
+//! Validators also check combinations of extensions, for example a
+//! `keyCertSign` key usage on a certificate whose basic constraints do not
+//! assert `cA`, or a `nameConstraints` extension in a non-CA certificate.
+
 mod certificate;
+mod diagnostics;
 mod extensions;
 mod loggers;
 mod name;
@@ -6,6 +30,7 @@ mod structure;
 use std::marker::PhantomData;
 
 pub use certificate::*;
+pub use diagnostics::*;
 pub use extensions::*;
 pub use loggers::*;
 pub use name::*;
@@ -114,7 +139,7 @@ pub trait Validate {
 ///
 /// # Examples
 ///
-/// Collecting warnings and errors to `Vec`:
+/// Collecting diagnostics to `Vec`:
 ///
 /// ```
 /// use x509_parser::certificate::X509Certificate;
@@ -133,6 +158,11 @@ pub trait Validate {
 ///     } else {
 ///         println!("FAIL");
 ///     }
+///     // print the structured list: code, severity and location
+///     for diagnostic in logger.diagnostics() {
+///         eprintln!("  [{}] {}", diagnostic.severity.letter(), diagnostic);
+///     }
+///     // the string-based lists are still available
 ///     for warning in logger.warnings() {
 ///         eprintln!("  [W] {}", warning);
 ///     }

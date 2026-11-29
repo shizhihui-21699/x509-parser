@@ -124,8 +124,22 @@ pub fn check_signature(cert: &X509Certificate<'_>, issuer: &X509Certificate<'_>)
   has the side-effect of having a dependency on `ring`, even if it is not used.
 
 - The `validate` feature adds methods to run more validation functions on the certificate structure
-  and values using the [`Validate`](https://docs.rs/x509-parser/latest/x509_parser/validate/trait.Validate.html) trait.
+  and values using the [`Validator`](https://docs.rs/x509-parser/latest/x509_parser/validate/trait.Validator.html) trait (or the deprecated
+  [`Validate`](https://docs.rs/x509-parser/latest/x509_parser/validate/trait.Validate.html) trait).
   It does not validate any cryptographic parameter (see `verify` above).
+
+  Each problem is reported as a structured [`Diagnostic`](https://docs.rs/x509-parser/latest/x509_parser/validate/struct.Diagnostic.html), carrying
+  a stable code (for example `x509-key-usage-001`), a severity, and the location of the faulty
+  element (a certificate field, the index of an extension, or the index of an entry inside an
+  extension). This makes it possible to group diagnostics by category on the caller side.
+  Conflicting combinations of extensions (for example a `keyCertSign` key usage on a certificate
+  which is not a CA) are reported as well.
+
+  The historical string-based [`Logger`](https://docs.rs/x509-parser/latest/x509_parser/validate/trait.Logger.html) interface is preserved: its
+  `warn` and `err` methods still receive the same messages, and `VecLogger` keeps its
+  `warnings()` and `errors()` accessors. Use [`VecLogger::diagnostics`](https://docs.rs/x509-parser/latest/x509_parser/validate/struct.VecLogger.html#method.diagnostics)
+  (or override [`Logger::diagnostic`](https://docs.rs/x509-parser/latest/x509_parser/validate/trait.Logger.html#method.diagnostic)) to get the structured
+  values.
 
 ## Rust version requirements
 

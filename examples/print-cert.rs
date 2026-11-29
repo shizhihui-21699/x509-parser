@@ -200,15 +200,26 @@ fn print_x509_info(x509: &X509Certificate) -> io::Result<()> {
         } else {
             println!("FAIL");
         }
-        for warning in logger.warnings() {
-            println!("  [W] {warning}");
-        }
-        for error in logger.errors() {
-            println!("  [E] {error}");
+        // print the structured list of diagnostics: code, severity and location
+        let diagnostics = logger.diagnostics();
+        if diagnostics.is_empty() {
+            println!("  (no diagnostics)");
+        } else {
+            println!("  Diagnostics ({}):", diagnostics.len());
+            for diagnostic in diagnostics {
+                println!(
+                    "  [{}] {} {}: {} (at {})",
+                    diagnostic.severity.letter(),
+                    diagnostic.code,
+                    diagnostic.severity,
+                    diagnostic.message,
+                    diagnostic.location
+                );
+            }
         }
         println!();
         if VALIDATE_ERRORS_FATAL && !logger.errors().is_empty() {
-            return Err(io::Error::new(io::ErrorKind::Other, "validation failed"));
+            return Err(io::Error::other("validation failed"));
         }
     }
     #[cfg(not(feature = "validate"))]

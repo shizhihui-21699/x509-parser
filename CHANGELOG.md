@@ -5,6 +5,20 @@
 ### Added/Changed/Fixed
 
 - Add new feature `verify-aws-fips` to use the FIPS-approved crypto module of `aws-lc-rs` (#233)
+- `validate`: report structured diagnostics (`Diagnostic`, `DiagnosticCode`, `Severity`,
+  `DiagnosticLocation`) in addition to the historical string messages
+  - each diagnostic has a stable code (`x509-<category>-<number>`) and points at the faulty
+    element: certificate field, extension index, or extension entry index
+  - add `VecLogger::diagnostics()` and `Logger::diagnostic()`; `Logger::warn`/`Logger::err`,
+    `VecLogger::warnings()`/`errors()` and the deprecated `Validate` trait are unchanged
+  - `validate`: an all-zero `keyUsage` now fails validation instead of only logging an error
+  - `validate`: reject an empty subject without a critical `subjectAltName` extension
+  - `validate`: add cross-extension checks: `keyCertSign` without `cA`, `cA` without
+    `keyCertSign`, CA-only extensions in non-CA certificates
+  - `validate`: add checks for empty issuer, invalid validity order, TBS/certificate
+    signature algorithm mismatch, empty SAN/EKU, `pathLenConstraint` without `cA`,
+    `encipherOnly`/`decipherOnly` without `keyAgreement`, and invalid IP addresses in SAN
+  - `examples/print-cert`: print the structured diagnostic list (code, severity, location)
 
 ### Thanks
 

@@ -29,6 +29,7 @@ include = [
   "assets/*.der",
   "assets/*.pem",
   "assets/crl-ext/*.der",
+  "assets/validate/*.der",
   "examples/*.rs"
 ]
 

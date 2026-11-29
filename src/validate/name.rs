@@ -2,6 +2,49 @@ use crate::validate::*;
 use crate::x509::*;
 use asn1_rs::Tag;
 
+/// Validate the character set of the attributes of a `Name`.
+///
+/// `name` is used to qualify the location (`subject` or `issuer`); pass `None`
+/// when validating a standalone `Name`.
+pub(crate) fn validate_name<L: Logger>(
+    item: &X509Name<'_>,
+    name: Option<NameKind>,
+    l: &'_ mut L,
+) -> bool {
+    let mut res = true;
+    // subject/issuer: verify charsets
+    // - wildcards in PrintableString
+    // - non-IA5 in IA5String
+    for (index, attr) in item.iter_attributes().enumerate() {
+        match attr.attr_value().tag() {
+            Tag::PrintableString | Tag::Ia5String => {
+                let b = attr.attr_value().as_bytes();
+                if !b.iter().all(u8::is_ascii) {
+                    let diagnostic = Diagnostic::new(
+                        DiagnosticCode::NameInvalidCharset,
+                        DiagnosticLocation::NameAttribute {
+                            name,
+                            index,
+                            attribute_type: attr.attr_type().to_owned(),
+                        },
+                        format!(
+                            "Invalid charset in X.509 Name, component {}",
+                            attr.attr_type()
+                        ),
+                    );
+                    // Historical behavior: charset violations are reported as
+                    // warnings, but still invalidate the structure (non-ASCII
+                    // bytes are not valid for PrintableString/IA5String).
+                    report(l, diagnostic);
+                    res = false;
+                }
+            }
+            _ => (),
+        }
+    }
+    res
+}
+
 #[derive(Debug)]
 pub struct X509NameStructureValidator;
 
@@ -9,26 +52,7 @@ impl<'a> Validator<'a> for X509NameStructureValidator {
     type Item = X509Name<'a>;
 
     fn validate<L: Logger>(&self, item: &'a Self::Item, l: &'_ mut L) -> bool {
-        let mut res = true;
-        // subject/issuer: verify charsets
-        // - wildcards in PrintableString
-        // - non-IA5 in IA5String
-        for attr in item.iter_attributes() {
-            match attr.attr_value().tag() {
-                Tag::PrintableString | Tag::Ia5String => {
-                    let b = attr.attr_value().as_bytes();
-                    if !b.iter().all(u8::is_ascii) {
-                        l.warn(&format!(
-                            "Invalid charset in X.509 Name, component {}",
-                            attr.attr_type()
-                        ));
-                        res = false;
-                    }
-                }
-                _ => (),
-            }
-        }
-        res
+        validate_name(item, None, l)
     }
 }
 
@@ -81,6 +105,18 @@ mod tests {
         );
         assert_eq!(logger.warnings().len(), 1);
         assert!(logger.warnings()[0].contains("Invalid charset"));
+        // the diagnostic carries its code and the attribute location
+        let diagnostic = &logger.diagnostics()[0];
+        assert_eq!(diagnostic.code, DiagnosticCode::NameInvalidCharset);
+        assert_eq!(diagnostic.severity, Severity::Warning);
+        assert_eq!(
+            diagnostic.location,
+            DiagnosticLocation::NameAttribute {
+                name: None,
+                index: 0,
+                attribute_type: asn1_rs::oid!(2.5.4 .3),
+            }
+        );
     }
 
     #[test]
